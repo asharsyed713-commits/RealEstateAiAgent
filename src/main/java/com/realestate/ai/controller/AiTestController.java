@@ -2,15 +2,21 @@ package com.realestate.ai.controller;
 
 import com.realestate.ai.config.AiConfig;
 import com.realestate.ai.dto.PropertySearchRequest;
-import com.realestate.ai.model.Property;
+import com.realestate.ai.entity.Property;
 import com.realestate.ai.repository.PropertyRepository;
 import com.realestate.ai.service.PropertySearchService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.template.st.StTemplateRenderer;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -153,6 +159,90 @@ public class AiTestController {
     @GetMapping("/properties")
     public List<com.realestate.ai.entity.Property> getAllProperties(){
         return propertyRepository.findAll();
+    }
+
+
+    @GetMapping("/search-paged")
+    public Page<Property> searchPropertiesPaged(
+            @RequestParam String message,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "price") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction
+    ) {
+
+        // Validate page number
+        if (page < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page number cannot be negative"
+            );
+        }
+
+        // Validate page size
+        if (size < 1 || size > 50) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page size must be between 1 and 50"
+            );
+        }
+
+        // Validate sorting field
+        if (!List.of("price", "bedrooms", "city", "propertyType")
+                .contains(sortBy)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid sorting field"
+            );
+        }
+
+        // Validate sorting direction
+        if (!direction.equalsIgnoreCase("asc")
+                && !direction.equalsIgnoreCase("desc")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Direction must be asc or desc"
+            );
+        }
+
+        // Extract search information using AI
+        PropertySearchRequest request = chatClient.prompt()
+                .system("""
+                    You are a real estate search assistant.
+
+                    Extract property search details from the user's request.
+
+                    Fields:
+                    - propertyType
+                    - bedrooms
+                    - city
+                    - budget
+                    - location
+
+                    Rules:
+                    1. Extract only explicitly mentioned information.
+                    2. Return null for missing fields.
+                    3. Do not invent property details.
+                    4. Convert budget into a numeric INR value.
+                    5. Return data matching the requested Java type.
+                    """)
+                .user(message)
+                .call()
+                .entity(PropertySearchRequest.class);
+
+        // Create sorting configuration
+        Sort sort = direction.equalsIgnoreCase("desc")
+                ? Sort.by(sortBy).descending()
+                : Sort.by(sortBy).ascending();
+
+        // Create pagination configuration
+        Pageable pageable = PageRequest.of(page, size, sort);
+
+        // Search database
+        return propertySearchService.searchPropertiesPaged(
+                request,
+                pageable
+        );
     }
 
 }

@@ -1,8 +1,10 @@
 package com.realestate.ai.service;
 
 import com.realestate.ai.dto.PropertySearchRequest;
-import com.realestate.ai.model.Property;
-import com.realestate.ai.model.PropertyData;
+import com.realestate.ai.entity.Property;
+import com.realestate.ai.repository.PropertyRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 
@@ -10,22 +12,37 @@ import java.util.List;
 
 @Service
 public class PropertySearchService {
+    
+    private final PropertyRepository propertyRepository;
+
+    public PropertySearchService(PropertyRepository propertyRepository) {
+        this.propertyRepository = propertyRepository;
+    }
+
 
     public List<Property> searchProperties(
             PropertySearchRequest request
     ){
-        List<Property> properties = PropertyData.getProperties();
-        return properties.stream()
-                .filter(property-> request.propertyType() == null ||
-                        property.propertyType().equalsIgnoreCase(request.propertyType()))
-                .filter(property-> request.bedrooms() == null ||
-                        property.bedrooms().equals(request.bedrooms()))
-                .filter(property -> request.city() == null ||
-                        property.city().equalsIgnoreCase(request.city()))
-                .filter(property -> request.budget() == null ||
-                        property.price()<=request.budget())
-                .filter(property -> request.location() == null ||
-                        property.location().equalsIgnoreCase(request.location()))
-                .toList();
+       return propertyRepository.searchProperties(
+               request.propertyType(),
+               request.bedrooms(),
+               request.city(),
+               request.budget(),
+               request.location()
+       );
+    }
+
+    //New Paginated method
+    public Page<Property> searchPropertiesPaged(
+            PropertySearchRequest request, Pageable pageable
+            ){
+         return propertyRepository.searchPropertiesPaged(
+                 request.propertyType(),
+                 request.bedrooms(),
+                 request.city(),
+                 request.budget(),
+                 request.location(),
+                 pageable
+         );
     }
 }

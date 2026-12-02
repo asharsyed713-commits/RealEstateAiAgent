@@ -1,5 +1,7 @@
 package com.realestate.ai.model;
 
+import com.realestate.ai.entity.Property;
+
 import java.util.List;
 
 public class PropertyData{
