@@ -8,7 +8,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class PropertySearchService {
@@ -44,5 +46,12 @@ public class PropertySearchService {
                  request.location(),
                  pageable
          );
+    }
+
+    public Optional<Property> findCheapestProperty(PropertySearchRequest request){
+        return searchProperties(request)
+                .stream()
+                .filter(property-> property.getPrice()!=null)
+                .min(Comparator.comparing(Property::getPrice));
     }
 }

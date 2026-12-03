@@ -5,6 +5,7 @@ import com.realestate.ai.dto.PropertySearchRequest;
 import com.realestate.ai.entity.Property;
 import com.realestate.ai.repository.PropertyRepository;
 import com.realestate.ai.service.PropertySearchService;
+import com.realestate.ai.tools.PropertySearchTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
@@ -29,11 +31,13 @@ public class AiTestController {
     private final ChatClient chatClient;
     private final PropertySearchService propertySearchService;
     private final PropertyRepository propertyRepository;
+    private final PropertySearchTools propertySearchTools;
 
-    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository) {
+    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository, PropertySearchTools propertySearchTools) {
         this.chatClient = chatClient.build();
         this.propertySearchService = propertySearchService;
         this.propertyRepository = propertyRepository;
+        this.propertySearchTools = propertySearchTools;
     }
 
 
@@ -51,7 +55,7 @@ public class AiTestController {
     @GetMapping("/describe")
     public String describeProperty(
             @RequestParam String propertyType,
-            @RequestParam  String city,
+            @RequestParam String city,
             @RequestParam String budget) {
 
         String templateText = """
@@ -86,7 +90,7 @@ public class AiTestController {
                 .content();
     }
 
-    @GetMapping(value = "/stream",produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> streamChat(@RequestParam String message) {
         return chatClient.prompt()
                 .system(AiConfig.GENERAL_SYSTEM_PROMPT)
@@ -96,7 +100,7 @@ public class AiTestController {
     }
 
     @GetMapping("/extract")
-    public PropertySearchRequest extractPropertyDetails(@RequestParam String message){
+    public PropertySearchRequest extractPropertyDetails(@RequestParam String message) {
         return chatClient.prompt()
                 .system("""
                           You are a real estate search assistant.
@@ -123,7 +127,7 @@ public class AiTestController {
     }
 
     @GetMapping("/search")
-    public List<Property> searchProperties(@RequestParam String message){
+    public List<Property> searchProperties(@RequestParam String message) {
 
         PropertySearchRequest request = chatClient.prompt()
                 .system("""
@@ -152,12 +156,12 @@ public class AiTestController {
     }
 
     @PostMapping("/properties")
-    public com.realestate.ai.entity.Property saveProperty(@RequestBody com.realestate.ai.entity.Property property){
+    public com.realestate.ai.entity.Property saveProperty(@RequestBody com.realestate.ai.entity.Property property) {
         return propertyRepository.save(property);
     }
 
     @GetMapping("/properties")
-    public List<com.realestate.ai.entity.Property> getAllProperties(){
+    public List<com.realestate.ai.entity.Property> getAllProperties() {
         return propertyRepository.findAll();
     }
 
@@ -208,24 +212,24 @@ public class AiTestController {
         // Extract search information using AI
         PropertySearchRequest request = chatClient.prompt()
                 .system("""
-                    You are a real estate search assistant.
-
-                    Extract property search details from the user's request.
-
-                    Fields:
-                    - propertyType
-                    - bedrooms
-                    - city
-                    - budget
-                    - location
-
-                    Rules:
-                    1. Extract only explicitly mentioned information.
-                    2. Return null for missing fields.
-                    3. Do not invent property details.
-                    4. Convert budget into a numeric INR value.
-                    5. Return data matching the requested Java type.
-                    """)
+                        You are a real estate search assistant.
+                        
+                        Extract property search details from the user's request.
+                        
+                        Fields:
+                        - propertyType
+                        - bedrooms
+                        - city
+                        - budget
+                        - location
+                        
+                        Rules:
+                        1. Extract only explicitly mentioned information.
+                        2. Return null for missing fields.
+                        3. Do not invent property details.
+                        4. Convert budget into a numeric INR value.
+                        5. Return data matching the requested Java type.
+                        """)
                 .user(message)
                 .call()
                 .entity(PropertySearchRequest.class);
@@ -244,5 +248,93 @@ public class AiTestController {
                 pageable
         );
     }
+
+    @GetMapping("/tool-search")
+    public String toolSearch(@RequestParam String message) {
+        return chatClient.prompt()
+                .system("""
+                         You are a helpful real estate AI assistant.
+                         You have access to three tools:
+                        
+                         1. searchProperties:
+                            Search properties using filters.
+                        
+                         2. countProperties:
+                            Count all properties in the database.
+                        
+                        3. getPropertyById:
+                           Retrieve a property using its ID.
+                        
+                        Rules:
+                         - Select the appropriate tool based on user intent.
+                         - Never invent property information.
+                         - Only provide property details returned by tools.
+                         - If a property ID does not exist, explain that it was not found.
+                         - Explain results in simple language.
+                        """)
+                .user(message)
+                .tools(propertySearchTools)
+                .call()
+                .content();
+    }
+
+    @GetMapping("/cheapest-property")
+    public String findCheapestProperty(
+            @RequestParam String city,
+            @RequestParam Integer bedrooms
+    ) {
+
+        return chatClient.prompt()
+                .system("""
+                            You are an intelligent real estate AI assistant.
+                        
+                                                                                  You have access to these tools:
+                                                                                  1. searchProperties
+                                                                                  2. countProperties
+                                                                                  3. getPropertyById
+                        
+                                                                                  TOOL USAGE RULES:
+                        
+                                                                                  1. Use searchProperties when the user wants to
+                                                                                     find or filter properties.
+                        
+                                                                                  2. Use countProperties when the user asks
+                                                                                     for the total number of properties.
+                        
+                                                                                  3. Use getPropertyById when the user asks
+                                                                                     for details about a specific property ID.
+                        
+                                                                                  4. Do not call any tool for general conversation,
+                                                                                     greetings, or general real estate knowledge.
+                        
+                                                                                  5. Never invent property information.
+                        
+                                                                                  6. If a tool returns no results, clearly
+                                                                                     inform the user.
+                        
+                                                                                  7. Use only the information returned by tools
+                                                                                     when answering database-related questions.
+                        """)
+                .user("""
+                        Find the cheapest property in %s
+                        with %d bedrooms and show me its complete details.
+                        """.formatted(city, bedrooms))
+                .tools(propertySearchTools)
+                .call()
+                .content();
+    }
+
+    @GetMapping("/cheapest-property-java")
+    public ResponseEntity<Property> findCheapestPropertyJava(
+            @RequestParam String city,
+            @RequestParam Integer bedrooms
+    ){
+        PropertySearchRequest request = new PropertySearchRequest(null, bedrooms, city, null, null);
+        return propertySearchService.findCheapestProperty(request)
+                .map(ResponseEntity::ok)
+                .orElseGet(()->ResponseEntity.notFound().build());
+    }
+
+
 
 }
