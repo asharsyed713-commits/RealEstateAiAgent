@@ -88,11 +88,25 @@ public class PropertySearchService {
          score+=40;
 
      // Budget match: 30 points
+
+// Budget score: maximum 30 points
      if (request.budget() != null
+             && request.budget() > 0
              && property.getPrice() != null
+             && property.getPrice() >= 0
              && property.getPrice() <= request.budget()) {
-         score += 30;
+
+         double affordabilityRatio =
+                 (request.budget() - property.getPrice())
+                         / request.budget();
+
+         int budgetScore = (int) Math.round(
+                 affordabilityRatio * 30
+         );
+
+         score += budgetScore;
      }
+
 
      // Property type match: 20 points
      if (request.propertyType() != null
