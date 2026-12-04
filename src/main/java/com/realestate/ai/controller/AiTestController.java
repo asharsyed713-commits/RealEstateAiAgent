@@ -23,6 +23,7 @@ import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/ai")
@@ -152,7 +153,7 @@ public class AiTestController {
                 .user(message)
                 .call()
                 .entity(PropertySearchRequest.class);
-        return propertySearchService.searchProperties(request);
+        return propertySearchService.rankPropertiesByPrice(request);
     }
 
     @PostMapping("/properties")
@@ -335,6 +336,74 @@ public class AiTestController {
                 .orElseGet(()->ResponseEntity.notFound().build());
     }
 
+  @PostMapping("/recommend-properties")
+    public String recommendProperties(@RequestBody String message) {
+      PropertySearchRequest request = chatClient.prompt()
+              .system("""
+                      Extract property search requirements
+                                          from the user's message.
+                      
+                                          Extract:
+                                          - propertyType
+                                          - bedrooms
+                                          - city
+                                          - budget
+                                          - location
+                      
+                                          Rules:
+                                          - Return null for missing information.
+                                          - Budget must be a numeric amount in INR.
+                                          - Convert amounts such as 80 lakh into 8000000.
+                                          - Do not invent missing requirements.
+                      """)
+              .user(message)
+              .call()
+              .entity(PropertySearchRequest.class);
 
+      List<Property> properties = propertySearchService.searchProperties(request);
+
+      if(properties.isEmpty()){
+          return "Sorry, no properties were found matching your requirements. Please try adjusting your search criteria.";
+
+      }
+     String propertyDetails =  properties.stream().map(property->
+              """
+                Property ID: %s)
+                Property Type: %s
+                Bedrooms: %s
+                City: %s
+                Location: %s
+                Price: %s INR
+                      """.formatted(
+                              property.getId(),
+                              property.getPropertyType(),
+                              property.getBedrooms(),
+                              property.getCity(),
+                              property.getLocation(),
+                              property.getPrice()
+                      )
+      ).collect(Collectors.joining("\n"));
+
+      return chatClient.prompt()
+              .system("""
+                      You are a professional real estate consultant.
+                      
+                                      Recommend properties using only the
+                                      database results provided to you.
+                      
+                                      Explain why each property matches the
+                                      customer's requirements.
+                      
+                                      Never invent property details or prices.
+                                      If a property detail is missing, do not assume it.""")
+              .user("""
+                      Customer request:
+                                      %s
+                      
+                                      Matching properties from the database:
+                                      %s
+                      """.formatted(message,propertyDetails)).call().content();
+
+  }
 
 }

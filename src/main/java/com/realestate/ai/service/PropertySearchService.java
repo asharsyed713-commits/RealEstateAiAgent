@@ -54,4 +54,18 @@ public class PropertySearchService {
                 .filter(property-> property.getPrice()!=null)
                 .min(Comparator.comparing(Property::getPrice));
     }
+
+
+    public List<Property> rankPropertiesByPrice(
+            PropertySearchRequest request) {
+
+        return searchProperties(request)
+                .stream()
+                .filter(property -> property.getPrice() != null)
+                .sorted(Comparator.comparing(Property::getPrice))
+                .toList();
+    }
+
+
+
 }
