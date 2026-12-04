@@ -67,7 +67,7 @@ public class PropertySearchService {
     }
 
  public List<Property> rankPropertiesByRelevance(PropertySearchRequest request){
-     List<Property> properties = searchProperties(request);
+     List<Property> properties = searchByHardFilters(request);
      return properties.stream()
              .sorted(
                      Comparator.comparingInt(
@@ -110,6 +110,18 @@ public class PropertySearchService {
      }
 
      return score;
+ }
+
+ public List<Property> searchByHardFilters(PropertySearchRequest request){
+        PropertySearchRequest hardFilterRequest = new PropertySearchRequest(
+                request.propertyType(),
+                request.bedrooms(),
+                request.city(),
+                request.budget(),
+                null
+        );
+
+        return searchProperties(hardFilterRequest);
  }
 
 }
