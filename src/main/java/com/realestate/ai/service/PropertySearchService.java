@@ -66,6 +66,50 @@ public class PropertySearchService {
                 .toList();
     }
 
+ public List<Property> rankPropertiesByRelevance(PropertySearchRequest request){
+     List<Property> properties = searchProperties(request);
+     return properties.stream()
+             .sorted(
+                     Comparator.comparingInt(
+                             (Property property) ->
+                                     calculatePropertyScore(property, request)
+                     ).reversed()
+             )
+             .toList();
+ }
 
+ private int calculatePropertyScore(Property property,PropertySearchRequest request){
+        int score = 0;
+
+        //Location match: 40 points
+     if(request.location()!=null
+            && property.getLocation()!=null
+     && property.getLocation().toLowerCase().contains(request.location().toLowerCase()))
+         score+=40;
+
+     // Budget match: 30 points
+     if (request.budget() != null
+             && property.getPrice() != null
+             && property.getPrice() <= request.budget()) {
+         score += 30;
+     }
+
+     // Property type match: 20 points
+     if (request.propertyType() != null
+             && property.getPropertyType() != null
+             && property.getPropertyType().equalsIgnoreCase(
+             request.propertyType())) {
+         score += 20;
+     }
+
+     // Bedrooms match: 10 points
+     if (request.bedrooms() != null
+             && property.getBedrooms() != null
+             && property.getBedrooms().equals(request.bedrooms())) {
+         score += 10;
+     }
+
+     return score;
+ }
 
 }

@@ -153,7 +153,7 @@ public class AiTestController {
                 .user(message)
                 .call()
                 .entity(PropertySearchRequest.class);
-        return propertySearchService.rankPropertiesByPrice(request);
+        return propertySearchService.rankPropertiesByRelevance(request);
     }
 
     @PostMapping("/properties")
