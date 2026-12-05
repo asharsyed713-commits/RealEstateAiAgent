@@ -406,4 +406,35 @@ public class AiTestController {
 
   }
 
+
+    @GetMapping("/top-recommendations")
+    public List<Property> getTopRecommendations(
+            @RequestParam String city,
+            @RequestParam Integer bedrooms,
+            @RequestParam Double budget,
+            @RequestParam(required = false) String propertyType,
+            @RequestParam(required = false) String location,
+            @RequestParam(defaultValue = "3") int limit) {
+
+        PropertySearchRequest request =
+                new PropertySearchRequest(
+                        propertyType,
+                        bedrooms,
+                        city,
+                        budget,
+                        location
+                );
+
+        return propertySearchService
+                .getTopRecommendedProperties(request, limit);
+    }
+
+    @GetMapping("/compare-properties")
+    public List<Property> compareProperties(
+            @RequestParam List<Long> ids) {
+
+        return propertySearchService.compareProperties(ids);
+    }
+
+
 }

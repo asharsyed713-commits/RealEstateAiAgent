@@ -82,12 +82,25 @@ public class PropertySearchService {
         int score = 0;
 
         //Location match: 40 points
-     if(request.location()!=null
-            && property.getLocation()!=null
-     && property.getLocation().toLowerCase().contains(request.location().toLowerCase()))
-         score+=40;
+     if (request.location() != null
+             && !request.location().isBlank()
+             && property.getLocation() != null
+             && !property.getLocation().isBlank()) {
 
-     // Budget match: 30 points
+         String preferredLocation = request.location().trim().toLowerCase();
+
+         String propertyLocation = property.getLocation().trim().toLowerCase();
+
+         if (propertyLocation.equals(preferredLocation)) {
+
+             score += 40;
+
+         } else if (propertyLocation.contains(preferredLocation)) {
+
+             score += 25;
+         }
+     }
+
 
 // Budget score: maximum 30 points
      if (request.budget() != null
@@ -137,5 +150,50 @@ public class PropertySearchService {
 
         return searchProperties(hardFilterRequest);
  }
+
+ public List<Property> getTopRecommendedProperties(PropertySearchRequest request,
+                                                   int limit){
+     if (limit < 1 || limit > 20) {
+         throw new IllegalArgumentException(
+                 "Limit must be between 1 and 20"
+         );
+     }
+
+     return rankPropertiesByRelevance(request)
+             .stream()
+             .limit(limit)
+             .toList();
+ }
+
+
+    public List<Property> compareProperties(List<Long> propertyIds) {
+
+        if (propertyIds == null || propertyIds.size() < 2) {
+            throw new IllegalArgumentException(
+                    "Please provide at least two property IDs."
+            );
+        }
+
+        if (propertyIds.size() > 5) {
+            throw new IllegalArgumentException(
+                    "You can compare a maximum of five properties."
+            );
+        }
+
+        return propertyIds.stream()
+                .distinct()
+                .map(id -> propertyRepository.findById(id)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Property not found with ID: " + id
+                                )
+                        )
+                )
+                .toList();
+    }
+
+
+
+
 
 }
