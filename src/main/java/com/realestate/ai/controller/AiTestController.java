@@ -1,9 +1,11 @@
 package com.realestate.ai.controller;
 
 import com.realestate.ai.config.AiConfig;
+import com.realestate.ai.dto.EmiCalculationResponse;
 import com.realestate.ai.dto.PropertySearchRequest;
 import com.realestate.ai.entity.Property;
 import com.realestate.ai.repository.PropertyRepository;
+import com.realestate.ai.service.EmiCalculatorService;
 import com.realestate.ai.service.PropertySearchService;
 import com.realestate.ai.tools.PropertySearchTools;
 import org.springframework.ai.chat.client.ChatClient;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -33,12 +36,14 @@ public class AiTestController {
     private final PropertySearchService propertySearchService;
     private final PropertyRepository propertyRepository;
     private final PropertySearchTools propertySearchTools;
+    private final EmiCalculatorService emiCalculatorService;
 
-    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository, PropertySearchTools propertySearchTools) {
+    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository, PropertySearchTools propertySearchTools, EmiCalculatorService emiCalculatorService) {
         this.chatClient = chatClient.build();
         this.propertySearchService = propertySearchService;
         this.propertyRepository = propertyRepository;
         this.propertySearchTools = propertySearchTools;
+        this.emiCalculatorService = emiCalculatorService;
     }
 
 
@@ -434,6 +439,22 @@ public class AiTestController {
             @RequestParam List<Long> ids) {
 
         return propertySearchService.compareProperties(ids);
+    }
+
+
+    @GetMapping("/calculate-emi")
+    public EmiCalculationResponse calculateEmi(
+            @RequestParam BigDecimal propertyPrice,
+            @RequestParam BigDecimal downPaymentPercentage,
+            @RequestParam BigDecimal annualInterestRate,
+            @RequestParam int tenureYears) {
+
+        return emiCalculatorService.calculateEmi(
+                propertyPrice,
+                downPaymentPercentage,
+                annualInterestRate,
+                tenureYears
+        );
     }
 
 
