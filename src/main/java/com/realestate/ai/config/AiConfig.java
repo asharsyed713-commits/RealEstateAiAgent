@@ -1,5 +1,8 @@
 package com.realestate.ai.config;
 
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
@@ -34,5 +37,12 @@ public class AiConfig {
                          Use only the property details provided by the application.
                          Never invent property features or amenities.
              """;
+
+     @Bean
+     public ChatMemory chatMemory(){
+          return MessageWindowChatMemory.builder()
+                  .maxMessages(20)
+                  .build();
+     }
 
 }

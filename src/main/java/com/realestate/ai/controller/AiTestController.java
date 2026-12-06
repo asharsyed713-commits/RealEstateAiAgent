@@ -5,7 +5,9 @@ import com.realestate.ai.dto.EmiCalculationResponse;
 import com.realestate.ai.dto.PropertySearchRequest;
 import com.realestate.ai.entity.Property;
 import com.realestate.ai.repository.PropertyRepository;
+import com.realestate.ai.service.ConversationMemoryService;
 import com.realestate.ai.service.EmiCalculatorService;
+import com.realestate.ai.service.PropertyFollowUpService;
 import com.realestate.ai.service.PropertySearchService;
 import com.realestate.ai.tools.PropertySearchTools;
 import org.springframework.ai.chat.client.ChatClient;
@@ -37,13 +39,17 @@ public class AiTestController {
     private final PropertyRepository propertyRepository;
     private final PropertySearchTools propertySearchTools;
     private final EmiCalculatorService emiCalculatorService;
+    private final ConversationMemoryService conversationMemoryService;
+    private final PropertyFollowUpService propertyFollowUpService;
 
-    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository, PropertySearchTools propertySearchTools, EmiCalculatorService emiCalculatorService) {
+    public AiTestController(ChatClient.Builder chatClient, PropertySearchService propertySearchService, PropertyRepository propertyRepository, PropertySearchTools propertySearchTools, EmiCalculatorService emiCalculatorService, ConversationMemoryService conversationMemoryService, PropertyFollowUpService propertyFollowUpService) {
         this.chatClient = chatClient.build();
         this.propertySearchService = propertySearchService;
         this.propertyRepository = propertyRepository;
         this.propertySearchTools = propertySearchTools;
         this.emiCalculatorService = emiCalculatorService;
+        this.conversationMemoryService = conversationMemoryService;
+        this.propertyFollowUpService = propertyFollowUpService;
     }
 
 
@@ -457,5 +463,17 @@ public class AiTestController {
         );
     }
 
+   @PostMapping("/memory-chat")
+    public String memoryChat(@RequestParam String conversationId,
+                             @RequestBody String message){
+        return conversationMemoryService.chat(conversationId,message);
+   }
 
+    @PostMapping("/follow-up-question")
+    public String followUpQuestion(
+            @RequestBody PropertySearchRequest request) {
+
+        return propertyFollowUpService
+                .generateFollowUpQuestion(request);
+    }
 }
